@@ -3,9 +3,11 @@
 namespace Tests\Feature\Approval;
 
 use App\Models\User;
+use App\Modules\ExternalService\Domain\Models\ExternalDelivery;
 use App\Modules\Ticket\Domain\Enums\TicketStatus;
 use App\Modules\Ticket\Domain\Models\Ticket;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -57,6 +59,31 @@ class ApprovalWorkflowTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.status', TicketStatus::Rejected->value)
             ->assertJsonPath('data.rejection_reason', 'Incomplete documentation.');
+    }
+
+    public function test_level_2_approval_creates_outbox_record_and_sends_ticket(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'external.test/*' => Http::response(['success' => true, 'reference' => 'EXT-123'], 200),
+        ]);
+
+        $ticket = Ticket::factory()->pendingLevel2()->create();
+        Sanctum::actingAs(User::factory()->adminLevel2()->create());
+
+        $this->postJson('/api/v1/tickets/'.$ticket->id.'/approve')
+            ->assertOk();
+
+        $this->assertDatabaseHas('external_deliveries', [
+            'ticket_id' => $ticket->id,
+            'idempotency_key' => 'ticket-'.$ticket->id,
+        ]);
+        $this->assertDatabaseHas('tickets', [
+            'id' => $ticket->id,
+            'status' => TicketStatus::Completed->value,
+            'external_reference' => 'EXT-123',
+        ]);
+        $this->assertSame(1, ExternalDelivery::query()->where('ticket_id', $ticket->id)->count());
     }
 
     public function test_bulk_approval_rolls_back_when_one_ticket_is_invalid(): void

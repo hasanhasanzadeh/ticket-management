@@ -6,6 +6,7 @@ use App\Exceptions\BusinessException;
 use App\Models\User;
 use App\Modules\Approval\Application\Services\TicketWorkflowService;
 use App\Modules\Approval\Domain\Events\TicketApproved;
+use App\Modules\ExternalService\Infrastructure\Jobs\SendTicketToExternalServiceJob;
 use App\Modules\Ticket\Domain\Enums\TicketStatus;
 use App\Modules\Ticket\Domain\Models\Ticket;
 use Illuminate\Support\Collection;
@@ -49,6 +50,10 @@ class BulkApproveTicketsAction
         $approved->each(function (Ticket $ticket) use ($actor): void {
             $level = $ticket->status === TicketStatus::PendingLevel2 ? 1 : 2;
             TicketApproved::dispatch($ticket->fresh(['user']), $actor, $level);
+
+            if ($ticket->status === TicketStatus::PendingWebService) {
+                SendTicketToExternalServiceJob::dispatch($ticket->id)->afterCommit();
+            }
         });
 
         return $approved;
