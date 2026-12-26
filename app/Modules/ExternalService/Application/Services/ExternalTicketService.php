@@ -102,41 +102,6 @@ class ExternalTicketService
         }, 3);
     }
 
-    public function claimDueDeliveries(int $limit = 50): int
-    {
-        $staleBefore = now()->subMinutes((int) config('external_service.stale_lock_minutes', 10));
-        $claimed = 0;
-
-        $ids = ExternalDelivery::query()
-            ->where(function ($query) use ($staleBefore): void {
-                $query->where(function ($due): void {
-                    $due->whereIn('status', [
-                        ExternalDeliveryStatus::Pending,
-                        ExternalDeliveryStatus::Failed,
-                    ])->where(function ($retry): void {
-                        $retry->whereNull('next_retry_at')
-                            ->orWhere('next_retry_at', '<=', now());
-                    });
-                })->orWhere(function ($stale) use ($staleBefore): void {
-                    $stale->where('status', ExternalDeliveryStatus::Processing)
-                        ->where('locked_at', '<=', $staleBefore);
-                });
-            })
-            ->orderBy('id')
-            ->limit($limit)
-            ->pluck('id');
-
-        foreach ($ids as $id) {
-            $delivery = ExternalDelivery::query()->find($id);
-
-            if ($delivery !== null && $this->claim($delivery->ticket_id) !== null) {
-                $claimed++;
-            }
-        }
-
-        return $claimed;
-    }
-
     private function claim(int $ticketId): ?ExternalDelivery
     {
         return DB::transaction(function () use ($ticketId): ?ExternalDelivery {

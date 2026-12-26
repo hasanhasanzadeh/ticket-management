@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "hasanhasanzadeh/ticket-management",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Ticket management system with two-level approval and external delivery.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {

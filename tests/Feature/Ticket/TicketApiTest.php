@@ -94,6 +94,34 @@ class TicketApiTest extends TestCase
             ->assertDownload('file.pdf');
     }
 
+    public function test_ticket_creation_rejects_unsupported_attachment_types(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->post('/api/v1/tickets', [
+            'title' => 'Spreadsheet',
+            'description' => 'This attachment type is not allowed.',
+            'attachment' => UploadedFile::fake()->create('notes.txt', 20, 'text/plain'),
+        ], ['Accept' => 'application/json'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['attachment']);
+    }
+
+    public function test_owner_can_view_ticket_details_and_history(): void
+    {
+        $user = User::factory()->create();
+        $ticket = Ticket::factory()->for($user)->create(['title' => 'VPN issue']);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/tickets/'.$ticket->id)
+            ->assertOk()
+            ->assertJsonPath('data.title', 'VPN issue')
+            ->assertJsonPath('data.status', TicketStatus::PendingLevel1->value);
+
+        $this->getJson('/api/v1/tickets/'.$ticket->id.'/history')
+            ->assertOk()
+            ->assertJsonPath('success', true);
+    }
+
     public function test_admin_cannot_create_ticket(): void
     {
         Sanctum::actingAs(User::factory()->adminLevel1()->create());

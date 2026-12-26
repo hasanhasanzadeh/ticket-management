@@ -2,7 +2,7 @@
     <section class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl font-semibold">Approvals</h1>
-            <button class="rounded bg-brand px-4 py-2 text-white" :disabled="!selected.length" @click="bulkApprove">
+            <button class="rounded bg-brand px-4 py-2 text-white" :disabled="!selected.length || busy" @click="bulkApprove">
                 Bulk approve selected
             </button>
         </div>
@@ -16,8 +16,8 @@
                     <h2 class="font-semibold">{{ ticket.title }}</h2>
                     <p class="text-sm text-slate-600">{{ ticket.description }}</p>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <button class="rounded bg-emerald-600 px-3 py-1 text-sm text-white" @click="approve(ticket)">Approve</button>
-                        <button class="rounded bg-rose-600 px-3 py-1 text-sm text-white" @click="rejecting = ticket">Reject</button>
+                        <button class="rounded bg-emerald-600 px-3 py-1 text-sm text-white" :disabled="busy" @click="approve(ticket)">Approve</button>
+                        <button class="rounded bg-rose-600 px-3 py-1 text-sm text-white" :disabled="busy" @click="rejecting = ticket">Reject</button>
                     </div>
                 </div>
             </label>
@@ -27,9 +27,10 @@
             <form class="w-full max-w-md rounded-xl bg-white p-4 shadow" @submit.prevent="confirmReject">
                 <h2 class="mb-2 font-semibold">Rejection reason</h2>
                 <textarea v-model="reason" class="mb-3 w-full rounded border px-3 py-2" required minlength="3"></textarea>
+                <p v-if="error" class="mb-2 text-sm text-rose-600">{{ error }}</p>
                 <div class="flex justify-end gap-2">
                     <button type="button" class="rounded border px-3 py-1" @click="rejecting = null">Cancel</button>
-                    <button class="rounded bg-rose-600 px-3 py-1 text-white">Reject ticket</button>
+                    <button class="rounded bg-rose-600 px-3 py-1 text-white" :disabled="busy">Reject ticket</button>
                 </div>
             </form>
         </div>
@@ -44,6 +45,7 @@ const props = defineProps({ user: { type: Object, required: true } });
 const tickets = ref([]);
 const selected = ref([]);
 const loading = ref(true);
+const busy = ref(false);
 const error = ref('');
 const rejecting = ref(null);
 const reason = ref('');
@@ -65,24 +67,44 @@ async function load() {
 
 async function approve(ticket) {
     if (!confirm('Approve this ticket?')) return;
-    await api(`/tickets/${ticket.id}/approve`, { method: 'POST' });
-    await load();
+    busy.value = true;
+    error.value = '';
+    try {
+        await api(`/tickets/${ticket.id}/approve`, { method: 'POST' });
+        await load();
+    } catch (err) {
+        error.value = err.message;
+    } finally {
+        busy.value = false;
+    }
 }
 
 async function confirmReject() {
-    await api(`/tickets/${rejecting.value.id}/reject`, { method: 'POST', body: { reason: reason.value } });
-    rejecting.value = null;
-    reason.value = '';
-    await load();
+    busy.value = true;
+    error.value = '';
+    try {
+        await api(`/tickets/${rejecting.value.id}/reject`, { method: 'POST', body: { reason: reason.value } });
+        rejecting.value = null;
+        reason.value = '';
+        await load();
+    } catch (err) {
+        error.value = err.message;
+    } finally {
+        busy.value = false;
+    }
 }
 
 async function bulkApprove() {
     if (!confirm('Approve all selected tickets?')) return;
+    busy.value = true;
+    error.value = '';
     try {
         await api('/tickets/bulk-approve', { method: 'POST', body: { ticket_ids: selected.value } });
         await load();
     } catch (err) {
         error.value = err.message;
+    } finally {
+        busy.value = false;
     }
 }
 

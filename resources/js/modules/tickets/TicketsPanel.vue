@@ -39,20 +39,40 @@
                     </span>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2">
-                    <button class="rounded border px-3 py-1 text-sm" @click="openHistory(ticket)">History</button>
+                    <button class="rounded border px-3 py-1 text-sm" @click="openDetails(ticket)">Details</button>
                     <button class="rounded border px-3 py-1 text-sm" @click="download(ticket)">Download attachment</button>
                 </div>
-                <ol v-if="history[ticket.id]" class="mt-3 border-s-2 border-slate-200 ps-4 text-sm">
-                    <li v-for="item in history[ticket.id]" :key="item.id" class="mb-2">
-                        {{ item.action }} → {{ item.to_status }}
-                        <span v-if="item.reason"> ({{ item.reason }})</span>
-                    </li>
-                </ol>
             </article>
         </div>
         <div v-if="meta.last_page > 1" class="flex gap-2">
             <button class="rounded border px-3 py-1" :disabled="page <= 1" @click="page--; load()">Previous</button>
             <button class="rounded border px-3 py-1" :disabled="page >= meta.last_page" @click="page++; load()">Next</button>
+        </div>
+
+        <div v-if="details" class="fixed inset-0 flex items-center justify-center bg-black/40 p-4">
+            <article class="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-xl bg-white p-5 shadow">
+                <div class="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-semibold">{{ details.title }}</h2>
+                        <p class="text-sm text-slate-500">Ticket #{{ details.id }}</p>
+                    </div>
+                    <button class="rounded border px-3 py-1 text-sm" @click="details = null">Close</button>
+                </div>
+                <p class="mb-3 text-slate-700">{{ details.description }}</p>
+                <p class="text-sm">Status: {{ STATUS_LABELS[details.status] }}</p>
+                <p v-if="details.rejection_reason" class="text-sm text-rose-600">Reason: {{ details.rejection_reason }}</p>
+                <p class="text-sm">Attachment: {{ details.attachment.original_name }}</p>
+                <p v-if="details.external_reference" class="text-sm">External reference: {{ details.external_reference }}</p>
+                <p v-if="details.user" class="text-sm">Owner: {{ details.user.name }} ({{ details.user.email }})</p>
+                <button class="mt-3 rounded border px-3 py-1 text-sm" @click="download(details)">Download attachment</button>
+                <h3 class="mt-4 font-semibold">History</h3>
+                <ol class="mt-2 border-s-2 border-slate-200 ps-4 text-sm">
+                    <li v-for="item in history" :key="item.id" class="mb-2">
+                        {{ item.action }} → {{ item.to_status }}
+                        <span v-if="item.reason"> ({{ item.reason }})</span>
+                    </li>
+                </ol>
+            </article>
         </div>
     </section>
 </template>
@@ -66,7 +86,8 @@ defineProps({ user: { type: Object, required: true } });
 
 const tickets = ref([]);
 const meta = ref({});
-const history = reactive({});
+const details = ref(null);
+const history = ref([]);
 const loading = ref(true);
 const saving = ref(false);
 const error = ref('');
@@ -118,22 +139,39 @@ async function createTicket() {
     }
 }
 
-async function openHistory(ticket) {
-    const response = await api(`/tickets/${ticket.id}/history`);
-    history[ticket.id] = response.data;
+async function openDetails(ticket) {
+    error.value = '';
+    try {
+        const [ticketResponse, historyResponse] = await Promise.all([
+            api(`/tickets/${ticket.id}`),
+            api(`/tickets/${ticket.id}/history`),
+        ]);
+        details.value = ticketResponse.data;
+        history.value = historyResponse.data;
+    } catch (err) {
+        error.value = err.message;
+    }
 }
 
 async function download(ticket) {
-    const response = await fetch(`/api/v1/tickets/${ticket.id}/attachment`, {
-        headers: { Authorization: `Bearer ${getToken()}`, Accept: 'application/json' },
-    });
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = ticket.attachment.original_name;
-    link.click();
-    URL.revokeObjectURL(url);
+    error.value = '';
+    try {
+        const response = await fetch(`/api/v1/tickets/${ticket.id}/attachment`, {
+            headers: { Authorization: `Bearer ${getToken()}`, Accept: 'application/json' },
+        });
+        if (!response.ok) {
+            throw new Error('Attachment could not be downloaded.');
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = ticket.attachment.original_name;
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        error.value = err.message;
+    }
 }
 
 onMounted(load);

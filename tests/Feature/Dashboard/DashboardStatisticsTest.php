@@ -34,4 +34,15 @@ class DashboardStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.pending_level_1', 3);
     }
+
+    public function test_level_2_dashboard_returns_failed_delivery_counts(): void
+    {
+        Sanctum::actingAs(User::factory()->adminLevel2()->create());
+
+        $this->getJson('/api/v1/dashboard/statistics')
+            ->assertOk()
+            ->assertJsonPath('data.role', 'ADMIN_LEVEL_2')
+            ->assertJsonPath('data.external_service_status.failed', 0)
+            ->assertJsonPath('data.pending_level_2', 0);
+    }
 }
