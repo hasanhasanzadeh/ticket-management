@@ -5,11 +5,13 @@
                 <div>
                     <p class="text-lg font-semibold">Ticket Management</p>
                     <p class="text-sm text-blue-100">Two-level approval workflow</p>
+                    <p v-if="user" class="text-xs text-blue-100">{{ user.name }} · {{ user.role }}</p>
                 </div>
                 <nav v-if="user" class="flex flex-wrap items-center gap-3 text-sm">
                     <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'dashboard'">Dashboard</button>
                     <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'tickets'">Tickets</button>
                     <button v-if="isAdmin" class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'approvals'">Approvals</button>
+                    <button v-if="isLevel2" class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'failed-deliveries'">Failed deliveries</button>
                     <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'notifications'">Notifications</button>
                     <button class="rounded bg-white/15 px-3 py-1" @click="toggleDir">{{ dir === 'rtl' ? 'LTR' : 'RTL' }}</button>
                     <button class="rounded bg-white px-3 py-1 text-brand" @click="logout">Logout</button>
@@ -22,6 +24,7 @@
             <DashboardPanel v-else-if="view === 'dashboard'" :user="user" />
             <TicketsPanel v-else-if="view === 'tickets'" :user="user" />
             <ApprovalsPanel v-else-if="view === 'approvals'" :user="user" />
+            <FailedDeliveriesPanel v-else-if="view === 'failed-deliveries'" />
             <NotificationsPanel v-else />
         </main>
     </div>
@@ -33,6 +36,7 @@ import AuthPanel from './modules/auth/AuthPanel.vue';
 import DashboardPanel from './modules/dashboard/DashboardPanel.vue';
 import TicketsPanel from './modules/tickets/TicketsPanel.vue';
 import ApprovalsPanel from './modules/approvals/ApprovalsPanel.vue';
+import FailedDeliveriesPanel from './modules/deliveries/FailedDeliveriesPanel.vue';
 import NotificationsPanel from './modules/notifications/NotificationsPanel.vue';
 import { api, getToken, setToken } from './shared/services/api';
 
@@ -41,6 +45,7 @@ const view = ref('dashboard');
 const dir = ref(document.documentElement.getAttribute('dir') || 'ltr');
 
 const isAdmin = computed(() => user.value && user.value.role !== 'USER');
+const isLevel2 = computed(() => user.value && user.value.role === 'ADMIN_LEVEL_2');
 
 function toggleDir() {
     dir.value = dir.value === 'rtl' ? 'ltr' : 'rtl';

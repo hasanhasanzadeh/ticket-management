@@ -70,4 +70,20 @@ class TicketPolicy
     {
         return $user->isAdmin();
     }
+
+    public function viewFailedDeliveries(User $user): bool
+    {
+        return $user->role === UserRole::AdminLevel2;
+    }
+
+    public function retryFailedDeliveries(User $user): bool
+    {
+        return $user->role === UserRole::AdminLevel2;
+    }
+
+    public function retryDelivery(User $user, Ticket $ticket): bool
+    {
+        return $user->role === UserRole::AdminLevel2
+            && $ticket->status === TicketStatus::WebServiceFailed;
+    }
 }

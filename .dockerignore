@@ -1,5 +1,7 @@
 .git
 .idea
+.vscode
+.cursor
 node_modules
 vendor
 storage/logs/*
@@ -8,4 +10,9 @@ storage/framework/sessions/*
 storage/framework/views/*
 bootstrap/cache/*.php
 .env
+.env.*
+!.env.example
 .phpunit.result.cache
+.phpunit.cache
+tests
+npm-debug.log

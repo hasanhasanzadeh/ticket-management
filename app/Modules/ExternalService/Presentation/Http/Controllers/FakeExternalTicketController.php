@@ -17,6 +17,10 @@ class FakeExternalTicketController
         $mode = strtolower((string) ($request->header('X-Fake-External-Mode') ?: config('external_service.fake_mode')));
         $idempotencyKey = (string) $request->header('Idempotency-Key', '');
 
+        if ($mode === 'random') {
+            $mode = random_int(0, 1) === 1 ? 'success' : 'http_500';
+        }
+
         if ($idempotencyKey !== '') {
             $cached = Cache::get('fake-external:'.$idempotencyKey);
 

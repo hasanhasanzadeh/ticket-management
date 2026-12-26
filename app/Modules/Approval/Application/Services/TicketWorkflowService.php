@@ -10,7 +10,6 @@ use App\Modules\ExternalService\Domain\Enums\ExternalDeliveryStatus;
 use App\Modules\ExternalService\Domain\Models\ExternalDelivery;
 use App\Modules\Ticket\Domain\Enums\TicketStatus;
 use App\Modules\Ticket\Domain\Models\Ticket;
-use App\Modules\User\Domain\Enums\UserRole;
 
 class TicketWorkflowService
 {
@@ -19,9 +18,7 @@ class TicketWorkflowService
         $this->assertCanTransition($ticket, $actor, ApprovalAction::Approve);
 
         $from = $ticket->status;
-        $to = $from === TicketStatus::PendingLevel1
-            ? TicketStatus::PendingLevel2
-            : TicketStatus::PendingWebService;
+        $to = $from->nextAfterApproval();
 
         $ticket->status = $to;
         $ticket->rejection_reason = null;
@@ -65,13 +62,7 @@ class TicketWorkflowService
 
     private function assertCanTransition(Ticket $ticket, User $actor, ApprovalAction $action): void
     {
-        $allowed = match ([$ticket->status, $actor->role]) {
-            [TicketStatus::PendingLevel1, UserRole::AdminLevel1] => true,
-            [TicketStatus::PendingLevel2, UserRole::AdminLevel2] => true,
-            default => false,
-        };
-
-        if (! $allowed) {
+        if (! $ticket->status->canBeReviewedBy($actor->role)) {
             throw new BusinessException(
                 message: 'This ticket cannot be '.$action->value.' in its current state.',
                 statusCode: 409,

@@ -102,6 +102,32 @@ class ApprovalWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_level_1_admin_can_bulk_approve_pending_tickets(): void
+    {
+        $first = Ticket::factory()->create();
+        $second = Ticket::factory()->create();
+        Sanctum::actingAs(User::factory()->adminLevel1()->create());
+
+        $this->postJson('/api/v1/tickets/bulk-approve', [
+            'ticket_ids' => [$first->id, $second->id],
+        ])->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame(TicketStatus::PendingLevel2, $first->fresh()->status);
+        $this->assertSame(TicketStatus::PendingLevel2, $second->fresh()->status);
+    }
+
+    public function test_level_2_admin_can_reject_pending_level_2_ticket(): void
+    {
+        $ticket = Ticket::factory()->pendingLevel2()->create();
+        Sanctum::actingAs(User::factory()->adminLevel2()->create());
+
+        $this->postJson('/api/v1/tickets/'.$ticket->id.'/reject', [
+            'reason' => 'Budget is not approved.',
+        ])->assertOk()
+            ->assertJsonPath('data.status', TicketStatus::Rejected->value);
+    }
+
     public function test_user_cannot_approve_ticket(): void
     {
         $ticket = Ticket::factory()->create();
