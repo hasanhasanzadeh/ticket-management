@@ -106,6 +106,26 @@ class TicketApiTest extends TestCase
             ->assertJsonValidationErrors(['attachment']);
     }
 
+    public function test_user_can_create_ticket_with_persian_title_and_pdf_filename(): void
+    {
+        Storage::fake('local');
+        Sanctum::actingAs(User::factory()->create());
+
+        $response = $this->post('/api/v1/tickets', [
+            'title' => 'درخواست دسترسی وی پی ان',
+            'description' => 'برای کار روی گزارش مالی به دسترسی نیاز دارم.',
+            'attachment' => UploadedFile::fake()->createWithContent(
+                'گزارش فارسی.pdf',
+                "%PDF-1.4\n% Persian filename attachment\n",
+            ),
+        ], ['Accept' => 'application/json']);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.title', 'درخواست دسترسی وی پی ان')
+            ->assertJsonPath('data.attachment.original_name', 'گزارش فارسی.pdf')
+            ->assertJsonPath('data.attachment.mime', 'application/pdf');
+    }
+
     public function test_owner_can_view_ticket_details_and_history(): void
     {
         $user = User::factory()->create();

@@ -11,7 +11,7 @@ Laravel 13 application for ticket intake, two-level approval, external delivery,
 - Ticket list and details loaded by Vue 3 from the Laravel API.
 - Simulated external web service that can return `200` or `500`.
 - Failed deliveries are logged, retried every hour, and can be retried immediately by Level 2.
-- Database and email notifications after approval or rejection.
+- Database and email notifications for ticket owners after create, approval, rejection, and delivery. Level 1 admins are notified when a ticket is created. Level 2 admins are notified when a ticket is waiting for their review or when delivery fails.
 - Role-based dashboards.
 
 ## Architecture
@@ -84,6 +84,37 @@ docker compose exec app php artisan migrate --seed
 
 Open `http://localhost:8080`.
 
+`docker compose up -d --build` also starts the queue worker and scheduler. Do not run `php artisan queue:work` or `php artisan schedule:work` on the host while these containers are running.
+
+- `queue` runs `php artisan queue:work --sleep=1 --tries=1 --timeout=60`
+- `scheduler` runs `php artisan schedule:work`
+
+The scheduler runs `tickets:dispatch-due-deliveries` every minute. That command queues failed deliveries that are due. The queue worker then processes those jobs and queued notifications. After PHP notification changes, restart the worker with `docker compose restart queue`.
+
+With `MAIL_MAILER=log`, email notifications are written to `storage/logs/laravel.log`. Open **Notifications** in the UI to see database notifications. Ticket owners and the reviewing admins each receive their own notifications.
+
+Check status and logs:
+
+```bash
+docker compose ps
+docker compose logs -f queue
+docker compose logs -f scheduler
+```
+
+Restart only those services:
+
+```bash
+docker compose restart queue scheduler
+```
+
+Run a job or the scheduled command once:
+
+```bash
+docker compose exec app php artisan queue:work --once
+docker compose exec app php artisan tickets:dispatch-due-deliveries
+docker compose exec app php artisan schedule:list
+```
+
 ## Docker production
 
 ```bash
@@ -92,7 +123,12 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec app php artisan migrate --seed
 ```
 
-Open `http://localhost:8081`. Production Compose expects `APP_KEY` in `.env`. Disable the fake endpoint and point `EXTERNAL_SERVICE_URL` at the real service before a live deployment.
+Open `http://localhost:8081`. Production Compose also starts `queue` and `scheduler`. Production Compose expects `APP_KEY` in `.env`. Disable the fake endpoint and point `EXTERNAL_SERVICE_URL` at the real service before a live deployment.
+
+```bash
+docker compose -f docker-compose.prod.yml logs -f queue
+docker compose -f docker-compose.prod.yml logs -f scheduler
+```
 
 Stop containers without deleting volumes:
 

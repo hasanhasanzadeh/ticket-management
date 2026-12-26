@@ -5,6 +5,7 @@ namespace App\Modules\Ticket\Application\Actions;
 use App\Modules\Approval\Domain\Enums\ApprovalAction;
 use App\Modules\Approval\Domain\Models\TicketStatusHistory;
 use App\Modules\Ticket\Application\DTOs\CreateTicketData;
+use App\Modules\Ticket\Application\Services\AttachmentInspector;
 use App\Modules\Ticket\Domain\Contracts\TicketRepositoryInterface;
 use App\Modules\Ticket\Domain\Enums\TicketStatus;
 use App\Modules\Ticket\Domain\Events\TicketCreated;
@@ -15,24 +16,29 @@ use Illuminate\Support\Str;
 
 class CreateTicketAction
 {
-    public function __construct(private TicketRepositoryInterface $tickets) {}
+    public function __construct(
+        private TicketRepositoryInterface $tickets,
+        private AttachmentInspector $inspector,
+    ) {}
 
     public function handle(CreateTicketData $data): Ticket
     {
-        $extension = strtolower($data->attachment->getClientOriginalExtension() ?: $data->attachment->extension() ?: 'bin');
+        $detected = $this->inspector->detect($data->attachment);
+        $extension = $detected['extension'] ?? 'bin';
+        $mime = $detected['mime'] ?? (string) $data->attachment->getMimeType();
         $storedName = Str::uuid()->toString().'.'.$extension;
         $directory = 'tickets/'.$data->userId;
         $path = $data->attachment->storeAs($directory, $storedName, 'local');
 
         try {
-            $ticket = DB::transaction(function () use ($data, $path): Ticket {
+            $ticket = DB::transaction(function () use ($data, $path, $mime): Ticket {
                 $ticket = $this->tickets->create([
                     'user_id' => $data->userId,
                     'title' => $data->title,
                     'description' => $data->description,
                     'attachment' => $path,
                     'attachment_original_name' => $data->attachment->getClientOriginalName(),
-                    'attachment_mime' => (string) $data->attachment->getMimeType(),
+                    'attachment_mime' => $mime,
                     'attachment_size' => $data->attachment->getSize() ?: 0,
                 ]);
 

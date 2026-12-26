@@ -3,6 +3,7 @@
 namespace Tests\Feature\Notification;
 
 use App\Models\User;
+use App\Modules\Notification\Application\Data\TicketNotificationData;
 use App\Modules\Notification\Notifications\TicketCreatedNotification;
 use App\Modules\Ticket\Domain\Models\Ticket;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -17,12 +18,13 @@ class NotificationApiTest extends TestCase
     {
         $user = User::factory()->create();
         $ticket = Ticket::factory()->for($user)->create();
-        $user->notifyNow(new TicketCreatedNotification($ticket));
+        $user->notifyNow(new TicketCreatedNotification(TicketNotificationData::fromTicket($ticket)));
         Sanctum::actingAs($user);
 
         $list = $this->getJson('/api/v1/notifications')
             ->assertOk()
-            ->assertJsonPath('data.meta.total', 1);
+            ->assertJsonPath('data.meta.total', 1)
+            ->assertJsonPath('data.unread_count', 1);
 
         $id = $list->json('data.items.0.id');
 

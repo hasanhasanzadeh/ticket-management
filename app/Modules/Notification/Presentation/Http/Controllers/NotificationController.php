@@ -18,8 +18,11 @@ class NotificationController
             ->paginate(15)
             ->withQueryString();
 
+        $data = PaginatedApiData::from(NotificationResource::collection($notifications), $request);
+        $data['unread_count'] = $request->user()->unreadNotifications()->count();
+
         return ApiResponse::success(
-            PaginatedApiData::from(NotificationResource::collection($notifications), $request),
+            $data,
             'Notifications retrieved successfully.',
         );
     }

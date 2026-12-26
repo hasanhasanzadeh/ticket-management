@@ -3,13 +3,14 @@
 namespace App\Modules\Notification\Listeners;
 
 use App\Modules\Approval\Domain\Events\TicketApproved;
-use App\Modules\Notification\Notifications\TicketApprovedNotification;
+use App\Modules\Notification\Application\Services\TicketNotificationService;
 
 class SendTicketApprovedNotification
 {
+    public function __construct(private TicketNotificationService $notifications) {}
+
     public function handle(TicketApproved $event): void
     {
-        $event->ticket->loadMissing('user');
-        $event->ticket->user?->notify((new TicketApprovedNotification($event->ticket, $event->level))->afterCommit());
+        $this->notifications->ticketApproved($event->ticket, $event->level);
     }
 }

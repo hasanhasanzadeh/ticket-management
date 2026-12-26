@@ -2,7 +2,7 @@
 
 namespace App\Modules\Notification\Notifications;
 
-use App\Modules\Ticket\Domain\Models\Ticket;
+use App\Modules\Notification\Application\Data\TicketNotificationData;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -12,7 +12,7 @@ class ExternalDeliverySucceededNotification extends Notification implements Shou
 {
     use Queueable;
 
-    public function __construct(public Ticket $ticket) {}
+    public function __construct(public TicketNotificationData $ticket) {}
 
     /**
      * @return list<string>
@@ -37,8 +37,8 @@ class ExternalDeliverySucceededNotification extends Notification implements Shou
         return [
             'ticket_id' => $this->ticket->id,
             'title' => $this->ticket->title,
-            'status' => $this->ticket->status?->value,
-            'external_reference' => $this->ticket->external_reference,
+            'status' => $this->ticket->status,
+            'external_reference' => $this->ticket->externalReference,
             'event' => 'external_delivery_succeeded',
         ];
     }
