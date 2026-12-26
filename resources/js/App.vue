@@ -1,0 +1,78 @@
+<template>
+    <div class="min-h-screen">
+        <header class="bg-brand text-white shadow">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+                <div>
+                    <p class="text-lg font-semibold">Ticket Management</p>
+                    <p class="text-sm text-blue-100">Two-level approval workflow</p>
+                </div>
+                <nav v-if="user" class="flex flex-wrap items-center gap-3 text-sm">
+                    <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'dashboard'">Dashboard</button>
+                    <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'tickets'">Tickets</button>
+                    <button v-if="isAdmin" class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'approvals'">Approvals</button>
+                    <button class="rounded px-3 py-1 hover:bg-white/10" @click="view = 'notifications'">Notifications</button>
+                    <button class="rounded bg-white/15 px-3 py-1" @click="toggleDir">{{ dir === 'rtl' ? 'LTR' : 'RTL' }}</button>
+                    <button class="rounded bg-white px-3 py-1 text-brand" @click="logout">Logout</button>
+                </nav>
+            </div>
+        </header>
+
+        <main class="mx-auto max-w-6xl px-4 py-6">
+            <AuthPanel v-if="!user" @authenticated="onAuthenticated" />
+            <DashboardPanel v-else-if="view === 'dashboard'" :user="user" />
+            <TicketsPanel v-else-if="view === 'tickets'" :user="user" />
+            <ApprovalsPanel v-else-if="view === 'approvals'" :user="user" />
+            <NotificationsPanel v-else />
+        </main>
+    </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import AuthPanel from './modules/auth/AuthPanel.vue';
+import DashboardPanel from './modules/dashboard/DashboardPanel.vue';
+import TicketsPanel from './modules/tickets/TicketsPanel.vue';
+import ApprovalsPanel from './modules/approvals/ApprovalsPanel.vue';
+import NotificationsPanel from './modules/notifications/NotificationsPanel.vue';
+import { api, getToken, setToken } from './shared/services/api';
+
+const user = ref(null);
+const view = ref('dashboard');
+const dir = ref(document.documentElement.getAttribute('dir') || 'ltr');
+
+const isAdmin = computed(() => user.value && user.value.role !== 'USER');
+
+function toggleDir() {
+    dir.value = dir.value === 'rtl' ? 'ltr' : 'rtl';
+    document.documentElement.setAttribute('dir', dir.value);
+}
+
+async function onAuthenticated(payload) {
+    setToken(payload.token);
+    user.value = payload.user;
+    view.value = 'dashboard';
+}
+
+async function logout() {
+    try {
+        await api('/logout', { method: 'POST' });
+    } catch (error) {
+        // Token may already be invalid.
+    }
+    setToken(null);
+    user.value = null;
+}
+
+onMounted(async () => {
+    if (!getToken()) {
+        return;
+    }
+
+    try {
+        const response = await api('/profile');
+        user.value = response.data;
+    } catch (error) {
+        setToken(null);
+    }
+});
+</script>

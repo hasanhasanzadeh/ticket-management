@@ -28,6 +28,13 @@
 
 # AI tools
 # /.codex
+/.grok
+/.junie
+/.claude
+/AGENTS.md
+/CLAUDE.md
+/boost.json
+/.mcp.json
 
 # PHPUnit
 /.phpunit.cache
