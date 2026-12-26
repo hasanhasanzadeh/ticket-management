@@ -3,13 +3,14 @@
 namespace App\Modules\Notification\Listeners;
 
 use App\Modules\Approval\Domain\Events\TicketRejected;
-use App\Modules\Notification\Notifications\TicketRejectedNotification;
+use App\Modules\Notification\Application\Services\TicketNotificationService;
 
 class SendTicketRejectedNotification
 {
+    public function __construct(private TicketNotificationService $notifications) {}
+
     public function handle(TicketRejected $event): void
     {
-        $event->ticket->loadMissing('user');
-        $event->ticket->user?->notify((new TicketRejectedNotification($event->ticket, $event->reason))->afterCommit());
+        $this->notifications->ticketRejected($event->ticket, $event->reason);
     }
 }

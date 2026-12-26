@@ -3,13 +3,14 @@
 namespace App\Modules\Notification\Listeners;
 
 use App\Modules\ExternalService\Domain\Events\ExternalDeliverySucceeded;
-use App\Modules\Notification\Notifications\ExternalDeliverySucceededNotification;
+use App\Modules\Notification\Application\Services\TicketNotificationService;
 
 class SendExternalDeliverySucceededNotification
 {
+    public function __construct(private TicketNotificationService $notifications) {}
+
     public function handle(ExternalDeliverySucceeded $event): void
     {
-        $event->ticket->loadMissing('user');
-        $event->ticket->user?->notify((new ExternalDeliverySucceededNotification($event->ticket))->afterCommit());
+        $this->notifications->deliverySucceeded($event->ticket);
     }
 }

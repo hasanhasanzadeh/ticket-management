@@ -2,7 +2,7 @@
 
 namespace App\Modules\Notification\Notifications;
 
-use App\Modules\Ticket\Domain\Models\Ticket;
+use App\Modules\Notification\Application\Data\TicketNotificationData;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -12,7 +12,7 @@ class TicketCreatedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public Ticket $ticket) {}
+    public function __construct(public TicketNotificationData $ticket) {}
 
     /**
      * @return list<string>
@@ -37,7 +37,7 @@ class TicketCreatedNotification extends Notification implements ShouldQueue
         return [
             'ticket_id' => $this->ticket->id,
             'title' => $this->ticket->title,
-            'status' => $this->ticket->status?->value,
+            'status' => $this->ticket->status,
             'event' => 'ticket_created',
         ];
     }

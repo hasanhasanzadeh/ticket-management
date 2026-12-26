@@ -3,13 +3,14 @@
 namespace App\Modules\Notification\Listeners;
 
 use App\Modules\ExternalService\Domain\Events\ExternalDeliveryFailed;
-use App\Modules\Notification\Notifications\ExternalDeliveryFailedNotification;
+use App\Modules\Notification\Application\Services\TicketNotificationService;
 
 class SendExternalDeliveryFailedNotification
 {
+    public function __construct(private TicketNotificationService $notifications) {}
+
     public function handle(ExternalDeliveryFailed $event): void
     {
-        $event->ticket->loadMissing('user');
-        $event->ticket->user?->notify((new ExternalDeliveryFailedNotification($event->ticket, $event->errorMessage))->afterCommit());
+        $this->notifications->deliveryFailed($event->ticket, $event->errorMessage);
     }
 }

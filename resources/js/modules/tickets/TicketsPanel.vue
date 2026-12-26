@@ -10,7 +10,8 @@
         <form v-if="showCreate" class="grid gap-3 rounded-xl bg-white p-4 shadow" @submit.prevent="createTicket">
             <input v-model="form.title" class="rounded border px-3 py-2" placeholder="Title" required>
             <textarea v-model="form.description" class="rounded border px-3 py-2" placeholder="Description" required></textarea>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required @change="onFile">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required @change="onFile">
+            <p class="text-xs text-slate-500">PDF or image, max 5 MB. Persian file names are allowed.</p>
             <p v-if="formError" class="text-sm text-rose-600">{{ formError }}</p>
             <button class="rounded bg-brand px-4 py-2 text-white" :disabled="saving">{{ saving ? 'Saving...' : 'Submit ticket' }}</button>
         </form>
@@ -99,7 +100,40 @@ const page = ref(1);
 const form = reactive({ title: '', description: '', attachment: null });
 
 function onFile(event) {
-    form.attachment = event.target.files[0];
+    form.attachment = event.target.files[0] || null;
+    formError.value = '';
+}
+
+function firstValidationError(err) {
+    if (!err?.errors || typeof err.errors !== 'object') {
+        return err?.message || 'Request failed.';
+    }
+
+    const messages = Object.values(err.errors).flat().filter(Boolean);
+
+    return messages[0] || err.message || 'Validation failed.';
+}
+
+function validateAttachment(file) {
+    if (!file) {
+        return 'A PDF or image attachment is required.';
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        return 'The attachment must not be larger than 5 MB.';
+    }
+
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    const allowedExtensions = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+    const name = (file.name || '').toLowerCase();
+    const typeOk = !file.type || allowedTypes.includes(file.type);
+    const extensionOk = allowedExtensions.some((extension) => name.endsWith(extension));
+
+    if (!typeOk && !extensionOk) {
+        return 'The attachment must be a PDF or image (jpg, jpeg, png, webp).';
+    }
+
+    return '';
 }
 
 async function load() {
@@ -123,17 +157,24 @@ async function createTicket() {
     saving.value = true;
     formError.value = '';
     try {
+        const attachmentError = validateAttachment(form.attachment);
+        if (attachmentError) {
+            formError.value = attachmentError;
+            return;
+        }
+
         const body = new FormData();
         body.append('title', form.title);
         body.append('description', form.description);
-        body.append('attachment', form.attachment);
+        body.append('attachment', form.attachment, form.attachment.name);
         await api('/tickets', { method: 'POST', body });
         showCreate.value = false;
         form.title = '';
         form.description = '';
+        form.attachment = null;
         await load();
     } catch (err) {
-        formError.value = err.message;
+        formError.value = firstValidationError(err);
     } finally {
         saving.value = false;
     }

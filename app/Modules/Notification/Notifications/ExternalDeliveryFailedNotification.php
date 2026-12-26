@@ -2,7 +2,7 @@
 
 namespace App\Modules\Notification\Notifications;
 
-use App\Modules\Ticket\Domain\Models\Ticket;
+use App\Modules\Notification\Application\Data\TicketNotificationData;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +13,7 @@ class ExternalDeliveryFailedNotification extends Notification implements ShouldQ
     use Queueable;
 
     public function __construct(
-        public Ticket $ticket,
+        public TicketNotificationData $ticket,
         public string $errorMessage,
     ) {}
 
@@ -41,7 +41,7 @@ class ExternalDeliveryFailedNotification extends Notification implements ShouldQ
         return [
             'ticket_id' => $this->ticket->id,
             'title' => $this->ticket->title,
-            'status' => $this->ticket->status?->value,
+            'status' => $this->ticket->status,
             'error' => $this->errorMessage,
             'event' => 'external_delivery_failed',
         ];
